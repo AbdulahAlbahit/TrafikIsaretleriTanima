@@ -48,7 +48,10 @@ def tespit_yap(bgr_image, analiz_boyutu):
     h, w, _ = bgr_image.shape
     sonuc_kutulari = []
 
-    det_results = detector.predict(source=bgr_image, imgsz=analiz_boyutu, conf=det_conf, verbose=False)[0]
+    # Bitişik tabelaların NMS tarafından silinmemesi için iou=0.45 eklendi
+    det_results = detector.predict(
+        source=bgr_image, imgsz=analiz_boyutu, conf=det_conf, iou=0.45, verbose=False
+    )[0]
 
     for box in det_results.boxes:
         x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
@@ -76,23 +79,34 @@ def tespit_yap(bgr_image, analiz_boyutu):
                 "etiket": f"{sinif_adi} (%{top1_score*100:.1f})",
                 "sinif": sinif_adi,
                 "cls_guven": f"%{top1_score*100:.1f}",
-                "det_guven": f"%{det_score*100:.1f}"
+                "det_guven": f"%{det_score*100:.1f}",
+                "durum": "onayli"
+            })
+        else:
+            # 1. aşama buldu ama 2. aşama eşiğine takıldıysa kırmızı kutu olarak göster
+            sonuc_kutulari.append({
+                "coords": (x1, y1, x2, y2),
+                "etiket": f"Elenen: {sinif_adi} (Det:%{det_score*100:.0f} | Cls:%{top1_score*100:.0f})",
+                "sinif": sinif_adi,
+                "cls_guven": f"%{top1_score*100:.1f}",
+                "det_guven": f"%{det_score*100:.1f}",
+                "durum": "elenen"
             })
 
     return sonuc_kutulari
 
 def kutulari_ciz(bgr_image, kutular):
-    """Hesaplanan kutuları kare üzerine çizer."""
+    """Onaylı kutuları yeşil, eşik altında kalan ham dedektör kutularını kırmızı çizer."""
     cizimli = bgr_image.copy()
-    renk = (0, 200, 0)
     for item in kutular:
         x1, y1, x2, y2 = item["coords"]
         etiket = item["etiket"]
+        renk = (0, 200, 0) if item.get("durum") == "onayli" else (0, 0, 255)
         cv2.rectangle(cizimli, (x1, y1), (x2, y2), renk, 2)
-        (tw, th), _ = cv2.getTextSize(etiket, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 2)
+        (tw, th), _ = cv2.getTextSize(etiket, cv2.FONT_HERSHEY_SIMPLEX, 0.50, 2)
         cv2.rectangle(cizimli, (x1, max(0, y1 - th - 10)), (x1 + tw + 6, y1), renk, -1)
         cv2.putText(cizimli, etiket, (x1 + 3, max(15, y1 - 5)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.50, (255, 255, 255), 2)
     return cizimli
 
 # Dosya Yükleme Alanı
@@ -115,7 +129,15 @@ if dosya_turu == "Fotoğraf Yükle":
         with col2:
             st.subheader("Tespit Edilen İşaretler")
             if kutular:
-                tablo = [{"Trafik İşareti": k["sinif"], "Sınıf Güveni": k["cls_guven"], "Tespit Güveni": k["det_guven"]} for k in kutular]
+                tablo = [
+                    {
+                        "Durum": "✅ Onaylı" if k.get("durum") == "onayli" else "⚠️ Eşik Altı",
+                        "Trafik İşareti": k["sinif"],
+                        "Sınıf Güveni": k["cls_guven"],
+                        "Tespit Güveni": k["det_guven"]
+                    }
+                    for k in kutular
+                ]
                 st.dataframe(tablo, use_container_width=True)
             else:
                 st.info("Belirlenen eşik değerlerinde trafik işareti bulunamadı.")
