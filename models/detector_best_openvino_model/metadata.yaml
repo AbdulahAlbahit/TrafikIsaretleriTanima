@@ -1,6 +1,6 @@
-description: Ultralytics detector_best model trained on /content/detector_data.yaml
+description: Ultralytics detector_best model trained on /content/birlesik_veri/data.yaml
 author: Ultralytics
-date: '2026-11-23T02:20:50.689316+03:00'
+date: '2026-11-29T23:27:24.360460+03:00'
 version: 8.4.191
 license: AGPL-3.0 License (https://ultralytics.com/license)
 docs: https://docs.ultralytics.com
